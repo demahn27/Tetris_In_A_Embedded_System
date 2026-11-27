@@ -54,7 +54,20 @@ static unsigned char game_over;
 static unsigned char level;
 static unsigned char last_btn = 0;
 static unsigned char last_mid = 0;
+static unsigned short seed = 0;
 
+
+/*=============================================Cac ham bo tro do hoa====================================*/
+static void draw_shape_at(unsigned char shape, unsigned char angle, signed char x, signed char y, unsigned char color);            // ve block
+static void draw_current_block();       // ve block hien tai
+static void erase_current_block();      // xoa block hien tai
+static void draw_next_block();          // ve block tiep theo
+static void draw_hud();                 // ve giao hien
+static void draw_full_board();          // ve board choi
+
+
+
+/*============================================LOGIC GAME================================================*/
 // dat thu vi tri nx ny
 // 1 la va cham, 0 la binh thuong
 static unsigned char check(unsigned char shape, unsigned char angle, signed char nx, signed char ny) {
@@ -74,7 +87,6 @@ static unsigned char check(unsigned char shape, unsigned char angle, signed char
             if (y >= 0 && board[y][x]) return 1; // de len nhau    
         } 
     }
-    
     return 0;
 }
 
@@ -94,15 +106,21 @@ static void block_spawn() {
 
 // di chuyen 
 static void move(signed char direction) {
-    if (!check(cur_block.shape, cur_block.angle, cur_block.x + direction, cur_block.y))
+    if (!check(cur_block.shape, cur_block.angle, cur_block.x + direction, cur_block.y)) {
+        erase_current_block();
         cur_block.x += direction;
+        draw_current_block();
+    }
 }
 
 
 // quay khoi
 static void rotate() {
-    if (!check(cur_block.shape, (cur_block.angle + 1) % 4 , cur_block.x, cur_block.y))
+    if (!check(cur_block.shape, (cur_block.angle + 1) % 4 , cur_block.x, cur_block.y)) {
+        erase_current_block();
         cur_block.angle = (cur_block.angle + 1) % 4;
+        draw_current_block();
+    }
 }
 
 
@@ -152,7 +170,6 @@ static unsigned char check_line() {
             cleared++; //1 hang day du
         }else y--;
     }
-
     return cleared;
 }
 
@@ -160,26 +177,44 @@ static unsigned char check_line() {
 // sau khi block cham day (dung lai) thi thuc hien redeem
 static void redeem() {
     unsigned char lines_streak;
+    unsigned long line_streak_points_amount, cur_level;
 
     lock_block(); // ghi vao board
     lines_streak = check_line();
-    scores += (unsigned long) 1 * line_streak_points[lines_streak] * (level + 1); // diem tinh bang so hang an * level
-    lines += lines_streak; // cong them so hang an diem
-    level = lines / 15; //15 hang = 1 level
-    if (level > 9) level = 9;
+
+    if (lines_streak) {
+        // diem tinh bang so hang an * level
+        line_streak_points_amount = (unsigned long)line_streak_points[lines_streak];
+        cur_level = (unsigned long)level + 1;
+        scores += line_streak_points_amount * cur_level;
+        lines += lines_streak; // cong them so hang an diem
+        level = lines / 15; //15 hang = 1 level
+        if (level > 9) level = 9;
+
+        draw_full_board();
+    }else {
+        draw_hud();
+    }
+
     block_spawn();
+    if (!game_over) {
+        draw_next_block();
+    }
 }
 
 // roi nhanh
 static void fast_drop() {
     unsigned char y_start, dropped;
 
+    erase_current_block();
     y_start = cur_block.y;
+    
     while (!grounded())
         cur_block.y++;
-    
+
     dropped = cur_block.y - y_start;
     scores += (unsigned long) dropped; // cong 1 diem moi hang fast drop
+    draw_current_block();
 
     // fast drop xong thi chac chan block da cham day
     redeem();
@@ -191,7 +226,7 @@ static unsigned short gravity_ms() {
 }
 
 
-/* Ve vao man hinh */
+/*=============================================Xu li do hoa====================================================*/
 static void print_u8(unsigned char v) {
     // 0-255
     char buf[3]; char i = 0;
@@ -225,62 +260,85 @@ static void clear_area(GLCDX_t left, GLCDY_t top, GLCDX_t width, GLCDY_t height)
     }
 }
 
-static void draw_game() {
-    unsigned char y, x, r, c, px, py;
-    unsigned short block, n;
-
-    // lam moi man hinh (man hinh dang bi nhay cham)
-    // xoa board
-    clear_area(0, 0, 37, 48);
-
-    glcd_line(37, 0, 37, 47);
-    
-    
-    for (y = 0; y < ROWS; y++){
-        for (x = 0; x < COLS; x++) {
-            if (board[y][x]) {
-                // Draws a filled-in rectangular bar, using relative coordinates.
-                // The bar is filled using the current fill pattern and fill color.
-                // No outline is drawn.
-                //void glcd_barrel(GLCDX_t left, GLCDY_t top, GLCDX_t width, GLCDY_t height);
-                glcd_barrel(x*PIXEL, y*PIXEL, PIXEL, PIXEL);
-            }
-        }
-    }
-
-    block = shapes[cur_block.shape][cur_block.angle];
+static void draw_shape_at(unsigned char shape, unsigned char angle, signed char x, signed char y, unsigned char color) {
+    unsigned short block = shapes[shape][angle];
+    unsigned char r, c;
+    GLCDX_t px, py;
+    unsigned char i, j;
 
     for (r = 0; r < 4; r++) {
         for (c = 0; c < 4; c++) {
-            if (pixel_check(block, r, c) && cur_block.y + r >= 0) {
-                px = (cur_block.x + c) * PIXEL;
-                py = (cur_block.y + r) * PIXEL;
-                glcd_barrel(px, py, PIXEL, PIXEL);
+            // xu li tai nhung cho co thoi
+            if (pixel_check(block, r, c) && (y + r) >= 0) {
+                px = (x + c) * PIXEL;
+                py = (y + r) * PIXEL;
+                
+                if (color) {
+                    glcd_barrel(px, py, PIXEL, PIXEL);
+                } else {
+                    for(i=0; i<PIXEL; i++)
+                        for(j=0; j<PIXEL; j++)
+                            glcd_putpixel(px + i, py + j, 0);
+                }
             }
         }
     }
+}
 
+static void draw_current_block() {
+    draw_shape_at(cur_block.shape, cur_block.angle, cur_block.x, cur_block.y, 1);
+}
 
+static void erase_current_block() {
+    draw_shape_at(cur_block.shape, cur_block.angle, cur_block.x, cur_block.y, 0);
+}
+
+static void draw_hud() {
+    clear_area(40, 0, 44, 32); 
     
     glcd_outtextxy(40, 0, "Score:");
-    glcd_moveto(40, 8); 
-    print_u32(scores % 100000);
+    glcd_moveto(40, 8); print_u32(scores % 100000);
 
     glcd_outtextxy(40, 16, "Ln:");
-    glcd_moveto(52, 16); print_u16(lines % 1000);
+    glcd_moveto(58, 16); print_u16(lines % 1000);
 
     glcd_outtextxy(40, 24, "Lv:");
-    glcd_moveto(52, 24); print_u8(level);
-
+    glcd_moveto(58, 24); print_u8(level);
 
     glcd_outtextxy(40, 32, "Next:");
-    n = shapes[next_shape][0];
+}
+
+static void draw_next_block() {
+    unsigned short n = shapes[next_shape][0];
+    unsigned char r, c;
+    
+    clear_area(44, 42, 4*NEXT_PIXEL, 4*NEXT_PIXEL); 
+    
     for (r = 0; r < 4; r++) {
         for (c = 0; c < 4; c++) {
             if (pixel_check(n, r, c))
                 glcd_barrel(44 + c*NEXT_PIXEL, 42 + r*NEXT_PIXEL, NEXT_PIXEL, NEXT_PIXEL);
         }
     }
+}
+
+static void draw_full_board() {
+    unsigned char y, x;
+    
+    glcd_clear(); 
+    glcd_line(37, 0, 37, 47); 
+    
+
+    for (y = 0; y < ROWS; y++){
+        for (x = 0; x < COLS; x++) {
+            if (board[y][x]) {
+                glcd_barrel(x*PIXEL, y*PIXEL, PIXEL, PIXEL);
+            }
+        }
+    }
+    
+    draw_hud();         
+    draw_next_block();  
 }
 
 
@@ -344,49 +402,66 @@ static void handle_input() {
 
 
 
-// ch tu viet
+
 void main() {
     unsigned short drop_time = 0;
     unsigned char btn, pressed;
 
+    srand(seed);
+
     while (1) {                          
         drop_time = 0;
         init();
+
+        draw_full_board();
         block_spawn();
 
-        // ===== VÒNG CHƠI =====
+        if (!game_over) {
+            draw_current_block();
+        }
+
         while (!game_over) {
-            draw_game();
-            handle_input();
+            handle_input(); // nhan tin hieu tu nut bam
 
             delay_ms(10);
             drop_time += 10;
 
             if (drop_time >= gravity_ms()) {
                 drop_time = 0;
-                if (!grounded()) cur_block.y++;
-                else redeem();
+                // cho khoi roi
+                if (!grounded()) {
+                    erase_current_block();
+                    cur_block.y++;
+                    draw_current_block();
+                } else { 
+                // cham dat thi redeem
+                    redeem();
+                    if (!game_over) {
+                        draw_current_block();
+                    }
+                }
             }
         }
 
-        // ===== GAME OVER =====
+        // game over
         glcd_clear();
         glcd_outtextxy(12, 16, "GAME OVER");
         glcd_outtextxy(12, 32, "Score:");
         glcd_moveto(54, 32);
         print_u32(scores);
+        seed = (seed + 1) % 65000;
 
-        // chờ nhả nút (tránh nhấn nhầm ngay lúc thua)
+
         delay_ms(500);
         last_btn = PINB & 0x0d;
 
-        // chờ bấm nút xoay (PB3) để chơi lại
+
         while (1) {
             btn     = PINB & 0x0d;
-            pressed = ~btn & last_btn;      // active-low: nhấn = 0
+            pressed = ~btn & last_btn;      
             last_btn = btn;
 
-            if (pressed & 0x08) break;      // PB3 vừa nhấn → chơi lại
+            if (pressed & 0x08) break;      
             delay_ms(10);
         }
     }
