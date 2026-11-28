@@ -386,9 +386,9 @@ static unsigned char scan_mid_button() {
 static void handle_input() {
     unsigned char btn, pressed, mid;
 
-    btn = PINB & 0x0d;      // lay ra 3 chan button
-    pressed = ~btn & last_btn;
-    last_btn = btn;
+    btn = PINB & 0x0d;          // lay ra 3 chan button
+    pressed = ~btn & last_btn;  // tim chan nao duoc bam
+    last_btn = btn;             // ghi lai trang thai nut (tranh bam giu nut)
 
     if (pressed & 0x01) move(-1);
     if (pressed & 0x04) move(1);
