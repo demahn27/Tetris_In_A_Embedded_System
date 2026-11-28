@@ -407,7 +407,7 @@ static void handle_input() {
 
 void main() {
     unsigned short drop_time = 0;
-    unsigned char btn, pressed;
+    unsigned char btn, pressed, new_record;
 
     if (hi_score == 0xFFFFFFFFUL) hi_score = 0;
 
@@ -454,12 +454,21 @@ void main() {
         }
 
         // game over
+        new_record = 0;
+        if (scores > hi_score) {
+            hi_score = scores;
+            new_record = 1;
+        }
+
         glcd_clear();
-        glcd_outtextxy(12, 16, "GAME OVER");
-        glcd_outtextxy(12, 32, "Score:");
-        glcd_moveto(54, 32);
+        glcd_outtextxy(12, 2, "GAME OVER");
+        glcd_outtextxy(12, 14, "Score:");
+        glcd_moveto(54, 14);
         print_u32(scores);
-        seed = (seed + 1) % 65000;
+        glcd_outtextxy(12, 24, "Best:");
+        glcd_moveto(48, 24);
+        print_u32(hi_score);
+        if (new_record) glcd_outtextxy(12, 36, "NEW RECORD!");
 
 
         delay_ms(500);
