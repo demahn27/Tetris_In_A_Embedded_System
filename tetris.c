@@ -17,7 +17,7 @@
 #define ROWS        16
 #define PIXEL       3   //do rong 1 pixel trong game
 #define NEXT_PIXEL  2
-#define BLOCK_DELAY 300 //ms
+#define BLOCK_DELAY 600 //ms
 #define pixel_check(b, r, c)    ((b >> (15 - (4*r + c))) & 0x01)
 
 
@@ -222,7 +222,7 @@ static void fast_drop() {
 
 // toc do roi
 static unsigned short gravity_ms() {
-    return 600 - (unsigned short)level * 50; // moi level thoi gian roi giam 50ms
+    return BLOCK_DELAY - (unsigned short)level * 50; // moi level thoi gian roi giam 50ms
 }
 
 
