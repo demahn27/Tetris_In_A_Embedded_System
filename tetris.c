@@ -55,6 +55,7 @@ static unsigned char level;
 static unsigned char last_btn = 0;
 static unsigned char last_mid = 0;
 static unsigned short seed = 0;
+eeprom unsigned long hi_score;
 
 
 /*=============================================Cac ham bo tro do hoa====================================*/
@@ -218,6 +219,7 @@ static void fast_drop() {
 
     // fast drop xong thi chac chan block da cham day
     redeem();
+    if (!game_over) draw_current_block(); 
 }
 
 // toc do roi
@@ -407,14 +409,21 @@ void main() {
     unsigned short drop_time = 0;
     unsigned char btn, pressed;
 
-    srand(seed);
+    if (hi_score == 0xFFFFFFFFUL) hi_score = 0;
+
+    init();                                   
+    glcd_outtextxy(0, 20, "PRESS ANY KEY"); 
+    while (!(~PINB & 0x0d)) seed++;           
+    srand(seed);                              
+    while (~PINB & 0x0d);
+
+
 
     while (1) {                          
         drop_time = 0;
         init();
-
-        draw_full_board();
         block_spawn();
+        draw_full_board();
 
         if (!game_over) {
             draw_current_block();
@@ -422,6 +431,7 @@ void main() {
 
         while (!game_over) {
             handle_input(); // nhan tin hieu tu nut bam
+            if (game_over) break;
 
             delay_ms(10);
             drop_time += 10;
